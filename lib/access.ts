@@ -1,5 +1,6 @@
 import 'server-only'
 import {redirect} from 'next/navigation'
+import {securityPath,verifiedInstructorSession} from './mfa-flow'
 import {configured,supabase} from './supabase/server'
 export async function requireUser(){
   if(!configured()) redirect('/login?message=setup')
@@ -8,12 +9,13 @@ export async function requireUser(){
   if(error||!user) redirect('/login')
   return {db,user}
 }
-export async function requireInstructor(){
+export async function requireInstructor(destination="/instructor"){
   const {db,user}=await requireUser()
-  const {data:role}=await db.from('instructors').select('user_id').eq('user_id',user.id).maybeSingle()
+  const {data:role,error:roleError}=await db.from('instructors').select('user_id').eq('user_id',user.id).maybeSingle()
+  if(roleError) redirect(securityPath(destination))
   if(!role) redirect('/workspace')
-  const {data,error}=await db.auth.mfa.getAuthenticatorAssuranceLevel()
-  if(error||data?.currentLevel!=='aal2') redirect('/security')
+  const {data,error}=await db.auth.getClaims()
+  if(!verifiedInstructorSession(user.id,data?.claims,error)) redirect(securityPath(destination))
   return {db,user}
 }
 export async function requireLearner(){

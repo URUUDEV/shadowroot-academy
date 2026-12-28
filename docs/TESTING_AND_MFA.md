@@ -1,0 +1,28 @@
+# Shadowroot Academy — test-driven development and MFA
+## Workflow for every change
+1. Describe one observable behavior and its security boundary.
+2. Red: write or update a test that reproduces the missing behavior.
+3. Green: implement the smallest fix and run the focused tests.
+4. Refactor: simplify only after green; re-run the focused tests.
+5. Run `npm run verify` (type check, test suite, production build). Never deploy a failed test.
+6. Review the deployment and use fictional test accounts for a live smoke test; do not use real minors' records.
+Commands: `npm run test:mfa` focuses MFA and server access; `npm run test:watch` for local feedback. `npm run build` runs tests via prebuild, including in Vercel when using the standard npm build command.
+## MFA flow
+- Password sign-in authenticates the account, not instructor privilege.
+- Server checks protected instructor membership and cryptographically verified JWT claims matching the user, requiring AAL2. Database RLS independently requires MFA and instructor membership for privileged operations.
+- First-time setup: create a TOTP enrollment, scan privately, verify six digits; server sets the updated session cookies and checks verified claims before returning success.
+- Interrupted setup: resume using a previously scanned QR, or remove only an unfinished TOTP and restart. Never unenroll a verified factor via this workflow. Supabase enforces its own factor removal authorization.
+- Returning instructor: select a verified TOTP if multiple exist. A verified session need not repeat the challenge.
+- Incorrect code, rate limit, expired session, lookup errors: show safe feedback and retain the security boundary. No secret or code belongs in logs, analytics, tickets, screenshots or chat.
+- Lost verified authenticator: use the project owner's approved secure recovery process. Never weaken the role policy or set AAL2 manually; recovery must verify identity and follow provider-supported procedures.
+## Live acceptance checklist (requires authenticated test accounts)
+- [ ] First setup: scan QR, enter wrong code (denied), then valid code (instructor opens).
+- [ ] Reload during setup: resume or discard only pending factor.
+- [ ] Sign out, sign back in; direct instructor URL requires MFA; successful verification returns to the intended module.
+- [ ] With AAL1, direct admissions and class routes/actions remain denied.
+- [ ] A non-instructor with AAL2 still cannot operate instructor functions.
+- [ ] Multiple verified TOTP factors: correct selected factor used.
+- [ ] Free/private learner access boundaries and sequential missions remain intact.
+- [ ] Progress PDF is own-record only; test actual download with each fictional enrolled learner.
+- [ ] Cancel a fictional class and check the appropriate audience only.
+Unit tests mock provider behavior; PGlite exercises the actual SQL policies under simulated claims. These do not prove live Supabase cookie, TOTP, email delivery or device behavior. Record live smoke-test results before declaring the release verified in production.
