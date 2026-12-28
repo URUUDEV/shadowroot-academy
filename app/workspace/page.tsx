@@ -1,0 +1,18 @@
+export const dynamic = "force-dynamic";
+import Link from 'next/link'
+import {requireUser} from '@/lib/access'
+import {redirect} from 'next/navigation'
+import {Shell,Notice} from '@/components/shell'
+import {submitEvidence} from '@/app/actions'
+export default async function Workspace({searchParams}:{searchParams:Promise<{message?:string}>}){
+ const {db,user}=await requireUser(),{message}=await searchParams
+ const {data:staff}=await db.from('instructors').select('user_id').eq('user_id',user.id).maybeSingle()
+ if(staff)redirect('/instructor')
+ const {data:e}=await db.from('enrollments').select('*').eq('user_id',user.id).maybeSingle()
+ if(!e?.active)redirect('/apply')
+ const {data:s}=await db.from('submissions').select('reflection,code,updated_at').eq('user_id',user.id).eq('lesson_key','week-1').maybeSingle()
+ const isPrivate=e.programme==='private'
+ return <Shell title="Overview" programme={e.programme}><section className="hero"><div className="hero-copy"><div className="eyebrow">{isPrivate?'PRIVATE MENTORSHIP':'FREE COHORT'} · WEEK 01</div><h1>Learn by building<br/>something real.</h1><p>Your first project is TaskHub, a simple task manager for a fictional coding club. Work through six guided missions and show what you understand.</p><Link href="/lab" className="primary">Open Week 1 missions</Link></div><div className="hero-art"><div className="diagram"><div className="diagram-top"><i/><i/><i/><b>taskhub / week 1</b></div><div className="diagram-title">Club task board</div><div className="diagram-task"><span className="sq">☑</span> Understand the problem</div><div className="diagram-task"><span className="sq">☐</span> Build the first page</div><div className="diagram-task"><span className="sq">☐</span> Secure the app</div></div></div></section><div className="stats"><div className="card"><div className="stat-label">Learner ID</div><div style={{fontSize:17,fontWeight:700,overflowWrap:'anywhere',marginTop:8}}>{e.learner_code}</div></div><div className="card"><div className="stat-label">Week 1 evidence</div><div className="stat-num">{s?'Saved':'Pending'}</div></div><div className="card"><div className="stat-label">First class</div><div className="stat-num">04 Jan</div><small className="muted">Monday · 2027</small></div></div>
+ <section className="card"><h2>{isPrivate?'Your private mentorship':'Your cohort'}</h2><p>{isPrivate?'Your workspace is separate from the free cohort. Personalized scheduling and feedback will be arranged with your instructor.':'Your free cohort includes the complete core curriculum and group learning. Individual submissions remain private.'}</p><Link className="outline" href="/apply">Enrollment documents</Link></section>
+ <section className="card formsection"><h2>Submit Week 1 evidence</h2><p>After completing your practice missions, save your HTML and explain one thing you built and one security requirement. Use fictional data only.</p>{message&&<Notice text={message==='saved'?'Evidence saved to your account.':message==='invalid-evidence'?'Add a reflection of at least 20 characters; code must be under 25,000 characters.':'Unable to save. Try again.'} error={message!=='saved'}/>}<form action={submitEvidence}><label htmlFor="reflection">What did you build, test and learn?</label><textarea id="reflection" name="reflection" defaultValue={s?.reflection||''} minLength={20} maxLength={1500} required/><label htmlFor="code">Paste your fictional HTML code</label><textarea id="code" name="code" defaultValue={s?.code||''} maxLength={25000} spellCheck={false} style={{fontFamily:'monospace',minHeight:150}}/><button className="primary" style={{marginTop:16}}>Save evidence</button></form></section></Shell>
+}
