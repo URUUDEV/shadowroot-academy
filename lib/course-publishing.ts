@@ -1,0 +1,5 @@
+export type CourseLesson={week:number;title:string;lesson:string;task:string;security:string;question:string;choices:string[];published_at:string|null}
+export type CourseAttempt={week:number;user_id:string;score:number;completed:boolean;attempts:number;checks:Record<string,boolean>;reflection:string;evidence:string;feedback:string}
+export function validWeek(value:unknown):number|null{const n=typeof value==='string'&&/^[2-8]$/.test(value)?Number(value):typeof value==='number'?value:NaN;return Number.isInteger(n)&&n>=2&&n<=8?n:null}
+export function courseStatus(week:number,available:Pick<CourseLesson,'week'>[],attempts:Pick<CourseAttempt,'week'|'completed'>[]){if(attempts.some(a=>a.week===week&&a.completed))return 'Completed';return available.some(l=>l.week===week)?'Available':'Locked'}
+export function nextCourse(available:Pick<CourseLesson,'week'>[],attempts:Pick<CourseAttempt,'week'|'completed'>[]){return [...available].sort((a,b)=>a.week-b.week).find(l=>!attempts.some(a=>a.week===l.week&&a.completed))?.week??null}

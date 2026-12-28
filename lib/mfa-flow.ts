@@ -33,7 +33,7 @@ export function mfaError(error:Failure){
 export function verifiedInstructorSession(userId:string,claims:{sub?:unknown;aal?:unknown}|null|undefined,error:unknown){
  return !error&&!!userId&&claims?.sub===userId&&claims?.aal==='aal2'
 }
-const destinations=new Set(['/instructor','/instructor/classes','/instructor/mastery'])
+const destinations=new Set(['/instructor','/instructor/classes','/instructor/mastery','/instructor/lessons'])
 export function instructorDestination(value:unknown){return typeof value==='string'&&destinations.has(value)?value:'/instructor'}
 export function securityPath(destination:unknown){return '/security?next='+encodeURIComponent(instructorDestination(destination))}
 const unavailable={ok:false as const,message:'Unable to load authenticator settings. Please refresh and try again.'}
