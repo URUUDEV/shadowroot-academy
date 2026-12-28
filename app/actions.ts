@@ -82,3 +82,28 @@ export async function submitEvidence(form:FormData){
   if(error) query('/workspace?view=evidence','save-failed')
   query('/workspace?view=evidence','saved')
 }
+export async function markLearningTask(form:FormData){
+ const {db}=await requireLearner()
+ const p=z.object({step:z.coerce.number().int().min(1).max(6),answer:z.coerce.number().int().min(0).max(3),reflection:z.string().trim().min(20).max(1500),code:z.string().max(25000)}).safeParse(Object.fromEntries(form))
+ if(!p.success) query('/lab','invalid')
+ const {step,answer,reflection,code}=p.data!
+ const {error}=await db.rpc('mark_learning_task',{p_step:step,p_answer:answer,p_reflection:reflection,p_code:code})
+ query('/lab?step='+step,error?'mark-failed':'marked')
+}
+export async function scheduleClass(form:FormData){
+ const {db}=await requireInstructor()
+ const p=z.object({audience:z.string().min(1),title:z.string().trim().min(3).max(100),starts:z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/),duration:z.coerce.number().int().min(15).max(120),join_url:z.string().trim().regex(/^https:\/\/meet\.google\.com\/[a-z]{3}-[a-z]{4}-[a-z]{3}$/)}).safeParse(Object.fromEntries(form))
+ if(!p.success) query('/instructor/classes','invalid')
+ const {audience,title,starts,duration,join_url}=p.data!
+ const startsAt=new Date(starts+'+02:00')
+ if(!Number.isFinite(startsAt.getTime())||startsAt<=new Date()||(audience!=='free'&&!z.string().uuid().safeParse(audience).success))query('/instructor/classes','invalid')
+ const {error}=await db.from('live_classes').insert({programme:audience==='free'?'free':'private',learner_user_id:audience==='free'?null:audience,title,starts_at:startsAt.toISOString(),duration,join_url})
+ query('/instructor/classes',error?'failed':'scheduled')
+}
+export async function cancelClass(form:FormData){
+ const {db}=await requireInstructor()
+ const id=z.string().uuid().safeParse(form.get('id'))
+ if(!id.success)query('/instructor/classes','invalid')
+ const {error}=await db.from('live_classes').update({status:'cancelled'}).eq('id',id.data!)
+ query('/instructor/classes',error?'failed':'cancelled')
+}

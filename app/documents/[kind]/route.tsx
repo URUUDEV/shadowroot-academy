@@ -1,14 +1,25 @@
 import {NextRequest,NextResponse} from 'next/server'
 import {Document,Page,Text,View,StyleSheet,renderToBuffer} from '@react-pdf/renderer'
+import {missions} from '@/lib/curriculum'
 import {configured,supabase} from '@/lib/supabase/server'
 export const runtime='nodejs'
 const styles=StyleSheet.create({page:{padding:44,fontSize:11,color:'#152620',fontFamily:'Helvetica',lineHeight:1.55},brand:{fontSize:13,fontWeight:'bold',color:'#226544',letterSpacing:1.4},heading:{fontSize:24,fontWeight:'bold',marginTop:24,marginBottom:12},muted:{fontSize:10,color:'#53675e',marginBottom:14},row:{padding:10,borderBottomWidth:1,borderBottomColor:'#d6dfd9'},label:{fontSize:9,color:'#53675e',marginBottom:2},value:{fontSize:12},notice:{backgroundColor:'#e8f3e8',padding:12,marginTop:22},footer:{position:'absolute',bottom:32,left:44,right:44,fontSize:9,color:'#53675e'}})
 export async function GET(_request:NextRequest,{params}:{params:Promise<{kind:string}>}){
  const {kind}=await params
- if(!['application','admission'].includes(kind))return new NextResponse('Not found',{status:404})
+ if(!['application','admission','progress'].includes(kind))return new NextResponse('Not found',{status:404})
  if(!configured())return new NextResponse('Not available',{status:503})
  const db=await supabase(),{data:{user},error}=await db.auth.getUser()
  if(error||!user)return new NextResponse('Unauthorized',{status:401})
+ if(kind==='progress'){
+  const {data:e,error:ee}=await db.from('enrollments').select('learner_code,programme,active').eq('user_id',user.id).maybeSingle()
+  if(ee||!e?.active)return new NextResponse('Not authorized',{status:403})
+  const {data:rows,error:pe}=await db.from('learning_progress').select('step,score,completed,attempts').eq('user_id',user.id).order('step')
+  if(pe)return new NextResponse('Progress unavailable',{status:503})
+  const count=(rows||[]).filter(r=>r.completed).length
+  const report=<Document><Page size="A4" style={styles.page}><Text style={styles.brand}>SHADOWROOT ACADEMY / TASKHUB</Text><Text style={styles.heading}>Learning progress report</Text><Text style={styles.muted}>{e.learner_code} · {e.programme==='private'?'Private mentorship':'Free cohort'} · Cohort 01</Text><View style={styles.notice}><Text>Week 1: {count} of 6 missions completed ({Math.round(count/6*100)}%)</Text><Text>Generated {new Date().toLocaleDateString('en-GB',{timeZone:'Africa/Lusaka'})} · CAT</Text></View>{missions.map((m,i)=>{const r=rows?.find(x=>x.step===i+1);return <View key={m.id} style={styles.row}><Text style={styles.label}>Mission {i+1} · {m.stage}</Text><Text style={styles.value}>{m.title}</Text><Text>{r?(r.completed?'Passed':'Needs improvement')+' | '+r.score+'% | '+r.attempts+' attempt(s)':'Not yet attempted'}</Text></View>})}<View style={styles.notice}><Text>All required checks must pass to unlock the next mission. Automated structural checks and reflection completion are formative, not a certification of competency. Future weeks are not yet released.</Text></View><Text style={styles.footer}>Private learner record · Do not publish without permission.</Text></Page></Document>
+  const buffer=await renderToBuffer(report)
+  return new NextResponse(new Uint8Array(buffer),{headers:{'Content-Type':'application/pdf','Content-Disposition':'attachment; filename="Shadowroot_Progress_'+e.learner_code+'.pdf"','Cache-Control':'private, no-store'}})
+ }
  const {data:a}=await db.from('applications').select('id,display_name,programme,age_band,status,guardian_verified,submitted_at,agreement_version').eq('user_id',user.id).maybeSingle()
  if(!a)return new NextResponse('Not found',{status:404})
  const {data:e}=kind==='admission'?await db.from('enrollments').select('learner_code,programme,cohort,active,created_at').eq('user_id',user.id).maybeSingle():{data:null}
