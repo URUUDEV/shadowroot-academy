@@ -1,0 +1,43 @@
+# Shadowroot TaskHub — Cohort Launch Edition
+
+Independent Next.js application, preserving the existing TaskHub demo and dark charcoal/emerald styling. This is a **candidate for staging**, not a live production system. The public demo intentionally uses fictional data and browser-local storage; the authenticated learning record is stored separately in Supabase.
+
+## Run locally
+1. Node.js 24+ and npm. `npm ci`.
+2. Copy `.env.example` to `.env.local`. Without Supabase, the landing page and fictional demo work, but account actions and protected routes fail closed.
+3. `npm run dev` — open http://localhost:3000.
+4. `npm run typecheck`, `npm test`, `npm run build`.
+
+## Connect a dedicated staging Supabase project
+Do not run the migration against an unrelated Shadowroot database. Create a dedicated new Supabase project and use its SQL editor to apply the initial migration once. Set NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY and NEXT_PUBLIC_APP_URL to the correct values. Never add a service role key to the browser or repository.
+
+Enable email confirmation and configure the site URL and the exact allowed /auth/confirm redirect. Configure the email confirmation template to use the documented PKCE token-hash link for server-side verification, with type=email. Verify delivery using a fictional staging account. For launch, establish email delivery limits and configure a transactional email provider if needed.
+
+After you create and verify your own instructor account, use the Supabase SQL editor as the database owner:
+```sql
+-- Replace the placeholder with your VERIFIED Auth user UUID, not a display name.
+insert into public.instructors(user_id) values ('00000000-0000-0000-0000-000000000000');
+```
+Sign in, enroll an authenticator or verify an existing factor, then access /instructor. Staff identity is stored in a protected database table, not user-editable metadata. The MFA setup QR is displayed to the authenticated instructor only.
+
+## Launch features (implemented)
+- Landing, account signup/signin and email confirmation route.
+- Applicant profile, programme choice, dated agreement acceptance, pending status.
+- Downloadable private application PDF and post-approval enrollment confirmation.
+- Instructor review: approval, waitlist or request information; separate manual verification of guardian approval. Ten active free seats enforced in a serialized database transaction.
+- Separate programme assignment and individual submission isolation, protected by Supabase RLS and server-side checks.
+- Week 1 ROOT missions, HTML playground, local progress and sample task board reused from earlier prototype. Public fictional demo progress is local; the authenticated embedded lab runs in an opaque sandbox and retains practice only in memory. Official reflection/code evidence is saved to the learner's account.
+- Instructor can read approved role-protected records and evidence. Instructor MFA is required to review.
+- Audit events for enrollment decisions. PDFs use per-request authenticated access and no-store response headers.
+
+## Before real learner launch
+- Deploy **staging only** first; configure Supabase, Vercel environment variables, Auth URLs and email provider.
+- Run the migration in staging, inspect Supabase advisors and test full account sign-up, email verification, instructor MFA, learner approval, private PDF downloads, and evidence submission on real Supabase. Test two unrelated fictional student accounts, free and private, plus pending and minor applicants.
+- Review existing guardian consent / privacy and safeguarding docs and establish actual verification, support, retention and correction procedures before real minors use the system. The initial form is a draft process, not a full consent collection platform; no guardian data collected online. Instructor confirms offline consent only after actual verification.
+- Set application rate limits and CAPTCHA/abuse protections at auth/provider level; document storage, backup/restore, password recovery, session revocation and incident reporting. These live controls are not implemented or configured by this initial commit.
+- Do not expose real records until checks pass; keep the existing private prototype available meanwhile.
+- Manual review of private lesson capacity and terms, no payment collection.
+- Add instructor publishing, scheduling, announcements, help desk, feedback, versioned document studio, and AI mentorship incrementally. The existing demo and first lesson are included; later lessons are not yet authored here.
+
+## Testing
+The eight tests in tests/admissions.test.ts run the actual migration against an in-process PostgreSQL implementation with simulated Supabase auth claims. They verify ownership, privilege boundaries, MFA guard, guardian requirement, cohort capacity and audited enrollment. Not a replacement for a live Supabase integration test. No real client/student information is present.
