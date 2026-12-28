@@ -3,33 +3,51 @@ import {redirect} from 'next/navigation'
 import {z} from 'zod'
 import {configured,supabase} from '@/lib/supabase/server'
 import {requireUser,requireInstructor,requireLearner} from '@/lib/access'
-const authSchema=z.object({email:z.string().email().max(254),password:z.string().min(12).max(128)})
+import {authCode,confirmationURL,emailSchema,loginFailure,registrationFailure,signinSchema,signupSchema} from '@/lib/auth-flow'
 const query=(path:string,message:string)=>redirect(path+(path.includes('?')?'&':'?')+'message='+encodeURIComponent(message))
 export async function login(form:FormData){
   if(!configured()) query('/login','setup')
-  const parsed=authSchema.safeParse(Object.fromEntries(form))
-  if(!parsed.success) query('/login','invalid')
-  const db=await supabase(), {error}=await db.auth.signInWithPassword(parsed.data!)
-  if(error) query('/login','failed')
+  const parsed=signinSchema.safeParse(Object.fromEntries(form))
+  if(!parsed.success) query('/login','invalid-login')
+  const db=await supabase(), {data,error}=await db.auth.signInWithPassword(parsed.data!)
+  if(error){
+    console.warn('academy.signin.rejected',{code:authCode(error),status:error.status??null})
+    query('/login',loginFailure(error))
+  }
+  if(!data.session) query('/login','auth-unavailable')
   redirect('/workspace')
 }
 export async function signup(form:FormData){
-  if(!configured()) query('/login','setup')
-  const parsed=authSchema.safeParse(Object.fromEntries(form))
-  if(!parsed.success) query('/login','invalid')
-  const app=process.env.NEXT_PUBLIC_APP_URL
-  if(!app) query('/login','setup')
-  const db=await supabase(), {error}=await db.auth.signUp({...parsed.data!,options:{emailRedirectTo:new URL('/auth/confirm',app).href}})
+  const path='/login?mode=signup'
+  if(!configured()) query(path,'setup')
+  const parsed=signupSchema.safeParse(Object.fromEntries(form))
+  if(!parsed.success) query(path,'invalid-signup')
+  const callback=confirmationURL(process.env.NEXT_PUBLIC_APP_URL)
+  if(!callback) query(path,'setup')
+  const db=await supabase(), {data,error}=await db.auth.signUp({...parsed.data!,options:{emailRedirectTo:callback!}})
   if(error) {
-    const code=typeof error.code==='string'&&/^[a-z0-9_]{1,80}$/.test(error.code)?error.code:'unknown'
-    console.warn('academy.signup.rejected',{code,status:error.status??null})
-    if(code==='email_address_not_authorized') query('/login','signup-email-restricted')
-    if(code==='over_email_send_rate_limit'||code==='over_request_rate_limit'||error.status===429) query('/login','signup-rate-limited')
-    if(code==='weak_password') query('/login','signup-password')
-    if(code==='signup_disabled'||code==='email_provider_disabled'||code==='unexpected_failure'||(error.status??0)>=500) query('/login','signup-unavailable')
-    query('/login','failed')
+    console.warn('academy.signup.rejected',{code:authCode(error),status:error.status??null})
+    query(path,registrationFailure(error))
   }
-  query('/login','verify')
+  if(data.session) redirect('/workspace')
+  query('/login?mode=verify','verify')
+}
+export async function resendConfirmation(form:FormData){
+  const path='/login?mode=verify'
+  if(!configured()) query(path,'setup')
+  const email=emailSchema.safeParse(form.get('email'))
+  if(!email.success) query(path,'invalid-email')
+  const callback=confirmationURL(process.env.NEXT_PUBLIC_APP_URL)
+  if(!callback) query(path,'setup')
+  const db=await supabase()
+  const {error}=await db.auth.resend({type:'signup',email:email.data!,options:{emailRedirectTo:callback!}})
+  if(error){
+    console.warn('academy.resend.rejected',{code:authCode(error),status:error.status??null})
+    const message=registrationFailure(error)
+    if(message==='signup-rate-limited'||message==='signup-email-restricted'||message==='signup-unavailable')query(path,message)
+  }
+  // Do not reveal whether an account exists.
+  query(path,'resent')
 }
 export async function logout(){
   if(configured()){const db=await supabase();await db.auth.signOut()}
