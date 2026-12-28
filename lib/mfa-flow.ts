@@ -26,7 +26,13 @@ export function canVerifyFactor(all:FactorSummary[],id:string){return all.some(f
 export const validTotp=(code:string)=>/^[0-9]{6}$/.test(code)
 export function mfaError(error:Failure){
  if(error.status===429||error.code==='over_request_rate_limit')return 'Too many attempts. Please wait before trying again.'
- if(['mfa_verification_failed','mfa_challenge_expired','mfa_verification_rejected'].includes(error.code||''))return 'That code could not be verified. Enter a fresh six-digit code and check your device time.'
+ if(error.code==='mfa_verification_failed')return 'This code does not match the selected authenticator. Check that you selected the original Academy entry and that device date/time is automatic. If fresh codes still fail, use the recovery options below.'
+ if(error.code==='mfa_challenge_expired')return 'The verification challenge expired. Submit a fresh code to create a new challenge.'
+ if(error.code==='mfa_ip_address_mismatch')return 'Authenticator setup must begin and end on the same network. Restart the unfinished setup without switching networks.'
+ if(error.code==='mfa_verification_rejected')return 'The authentication provider rejected this attempt. Sign in again or ask the project administrator for recovery.'
+ if(error.code==='mfa_factor_not_found')return 'This authenticator no longer exists. Refresh security settings.'
+ if(error.code==='mfa_totp_verify_not_enabled'||error.code==='mfa_totp_enroll_not_enabled')return 'Authenticator verification or enrollment is disabled in the project. Contact the project administrator.'
+ if(error.code==='mfa_factor_name_conflict')return 'This authenticator name already exists. Refresh settings before creating another.'
  if(error.code==='session_not_found'||error.code==='refresh_token_not_found')return 'Your session expired. Sign in again.'
  return 'Authenticator action could not be completed. Refresh security settings and try again.'
 }
@@ -63,6 +69,30 @@ export async function discardPendingFactor(provider:MfaProvider,id:string):Promi
   if(error||!data)return unavailable
   // Verified authenticators are never intentionally removed by this workflow.
   if(!canDiscardPending(data.all,id))return {ok:false,message:'Only an unfinished authenticator setup can be removed.'}
+  const result=await provider.unenroll({factorId:id})
+  return result.error?{ok:false,message:mfaError(result.error)}:{ok:true}
+ }catch{return unavailable}
+}
+
+export async function startBackupFactor(provider:MfaProvider,verifiedSession:boolean):Promise<EnrollmentResult>{
+ if(!verifiedSession)return {ok:false,message:'Verify your existing authenticator before adding a replacement.'}
+ try{
+  const {data,error}=await provider.listFactors()
+  if(error||!data)return unavailable
+  if(!data.all.some(f=>f.status==='verified'&&f.factor_type==='totp'))return {ok:false,message:'A verified authenticator is required.'}
+  if(data.all.some(f=>f.status==='unverified'&&f.factor_type==='totp'))return {ok:false,message:'Complete or discard the existing unfinished setup first.'}
+  const r=await provider.enroll({factorType:'totp',friendlyName:'TaskHub replacement '+Date.now().toString(36),issuer:'Shadowroot Academy'})
+  if(r.error||!r.data)return {ok:false,message:mfaError(r.error||{})}
+  return {ok:true,id:r.data.id,qr:r.data.totp.qr_code,secret:r.data.totp.secret}
+ }catch{return unavailable}
+}
+export async function retireFactor(provider:MfaProvider,id:string,verifiedSession:boolean):Promise<Result>{
+ if(!verifiedSession)return {ok:false,message:'An active verified session is required to retire an authenticator.'}
+ try{
+  const {data,error}=await provider.listFactors()
+  if(error||!data)return unavailable
+  const verified=data.all.filter(f=>f.status==='verified'&&f.factor_type==='totp')
+  if(verified.length<2||!verified.some(f=>f.id===id))return {ok:false,message:'Keep at least one other verified authenticator. Verify a replacement before removing the old one.'}
   const result=await provider.unenroll({factorId:id})
   return result.error?{ok:false,message:mfaError(result.error)}:{ok:true}
  }catch{return unavailable}

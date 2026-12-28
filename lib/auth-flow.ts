@@ -24,3 +24,14 @@ export function confirmationURL(app:string|undefined):string|null{
  try{const url=new URL(app);if(url.protocol!=='https:'&&!(url.protocol==='http:'&&['localhost','127.0.0.1'].includes(url.hostname)))return null;return new URL('/auth/confirm',url).href}catch{return null}
 }
 export function validConfirmationType(type:string|null):type is 'email'|'signup'{return type==='email'||type==='signup'}
+// A user-editable onboarding preference, never a role or permission.
+export const accountIntentSchema=z.enum(['free','private','instructor'])
+export type AccountIntent=z.infer<typeof accountIntentSchema>
+export const registrationSchema=signupSchema.extend({intent:accountIntentSchema})
+export function accountIntent(metadata:unknown):AccountIntent|null {
+ if(!metadata||typeof metadata!=='object')return null
+ const r=accountIntentSchema.safeParse((metadata as Record<string,unknown>).academy_intent)
+ return r.success?r.data:null
+}
+export function signupMetadata(intent:AccountIntent){return {academy_intent:intent}}
+export function programmePreference(metadata:unknown):'free'|'private'{return accountIntent(metadata)==='private'?'private':'free'}

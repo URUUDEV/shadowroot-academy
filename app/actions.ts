@@ -3,7 +3,7 @@ import {redirect} from 'next/navigation'
 import {z} from 'zod'
 import {configured,supabase} from '@/lib/supabase/server'
 import {requireUser,requireInstructor,requireLearner} from '@/lib/access'
-import {authCode,confirmationURL,emailSchema,loginFailure,registrationFailure,signinSchema,signupSchema} from '@/lib/auth-flow'
+import {authCode,confirmationURL,emailSchema,loginFailure,registrationFailure,signinSchema,registrationSchema,signupMetadata} from '@/lib/auth-flow'
 const query=(path:string,message:string)=>redirect(path+(path.includes('?')?'&':'?')+'message='+encodeURIComponent(message))
 export async function login(form:FormData){
   if(!configured()) query('/login','setup')
@@ -20,11 +20,12 @@ export async function login(form:FormData){
 export async function signup(form:FormData){
   const path='/login?mode=signup'
   if(!configured()) query(path,'setup')
-  const parsed=signupSchema.safeParse(Object.fromEntries(form))
+  const parsed=registrationSchema.safeParse(Object.fromEntries(form))
   if(!parsed.success) query(path,'invalid-signup')
   const callback=confirmationURL(process.env.NEXT_PUBLIC_APP_URL)
   if(!callback) query(path,'setup')
-  const db=await supabase(), {data,error}=await db.auth.signUp({...parsed.data!,options:{emailRedirectTo:callback!}})
+  const {intent,email,password}=parsed.data!
+  const db=await supabase(), {data,error}=await db.auth.signUp({email,password,options:{emailRedirectTo:callback!,data:signupMetadata(intent)}})
   if(error) {
     console.warn('academy.signup.rejected',{code:authCode(error),status:error.status??null})
     query(path,registrationFailure(error))
