@@ -20,7 +20,15 @@ export async function signup(form:FormData){
   const app=process.env.NEXT_PUBLIC_APP_URL
   if(!app) query('/login','setup')
   const db=await supabase(), {error}=await db.auth.signUp({...parsed.data!,options:{emailRedirectTo:new URL('/auth/confirm',app).href}})
-  if(error) query('/login','failed')
+  if(error) {
+    const code=typeof error.code==='string'&&/^[a-z0-9_]{1,80}$/.test(error.code)?error.code:'unknown'
+    console.warn('academy.signup.rejected',{code,status:error.status??null})
+    if(code==='email_address_not_authorized') query('/login','signup-email-restricted')
+    if(code==='over_email_send_rate_limit'||code==='over_request_rate_limit'||error.status===429) query('/login','signup-rate-limited')
+    if(code==='weak_password') query('/login','signup-password')
+    if(code==='signup_disabled'||code==='email_provider_disabled'||code==='unexpected_failure'||(error.status??0)>=500) query('/login','signup-unavailable')
+    query('/login','failed')
+  }
   query('/login','verify')
 }
 export async function logout(){
