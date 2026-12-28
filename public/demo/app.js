@@ -1,4 +1,5 @@
 'use strict';
+if(new URLSearchParams(location.search).get('embedded')==='1')document.body.classList.add('embedded');
 const starter='<!doctype html>\n<html lang="en">\n<head>\n  <title>TaskHub | Week 1</title>\n</head>\n<body>\n  <h1>TaskHub</h1>\n  <p>My learning task board</p>\n  <ul>\n    <li>Read Lesson 1</li>\n    <li>Complete Lab 1</li>\n  </ul>\n</body>\n</html>';
 const missions=[
 {id:'recognize',stage:'Recognize',time:10,title:'Find the real problem',desc:'Think like a product builder. Identify who needs TaskHub and why.'},

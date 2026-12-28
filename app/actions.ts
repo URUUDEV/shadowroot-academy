@@ -4,7 +4,7 @@ import {z} from 'zod'
 import {configured,supabase} from '@/lib/supabase/server'
 import {requireUser,requireInstructor,requireLearner} from '@/lib/access'
 const authSchema=z.object({email:z.string().email().max(254),password:z.string().min(12).max(128)})
-const query=(path:string,message:string)=>redirect(path+'?message='+encodeURIComponent(message))
+const query=(path:string,message:string)=>redirect(path+(path.includes('?')?'&':'?')+'message='+encodeURIComponent(message))
 export async function login(form:FormData){
   if(!configured()) query('/login','setup')
   const parsed=authSchema.safeParse(Object.fromEntries(form))
@@ -48,19 +48,19 @@ export async function submitApplication(form:FormData){
 export async function reviewApplication(form:FormData){
   const {db}=await requireInstructor()
   const parsed=z.object({id:z.string().uuid(),decision:z.enum(['approved','waitlisted','needs_info']),guardian:z.enum(['yes','no'])}).safeParse(Object.fromEntries(form))
-  if(!parsed.success) query('/instructor','invalid')
+  if(!parsed.success) query('/instructor?view=admissions','invalid')
   const {id,decision,guardian}=parsed.data!
   const {error}=await db.rpc('review_application',{p_id:id,p_decision:decision,p_guardian_verified:guardian==='yes'})
-  if(error) query('/instructor','review-failed')
-  query('/instructor','reviewed')
+  if(error) query('/instructor?view=admissions','review-failed')
+  query('/instructor?view=admissions','reviewed')
 }
 export async function submitEvidence(form:FormData){
   const {db,user}=await requireLearner()
   const p=z.object({reflection:z.string().trim().min(20).max(1500),code:z.string().max(25000)}).safeParse(Object.fromEntries(form))
-  if(!p.success) query('/workspace','invalid-evidence')
+  if(!p.success) query('/workspace?view=evidence','invalid-evidence')
   const {data:existing,error:lookupError}=await db.from('submissions').select('lesson_key').eq('user_id',user.id).eq('lesson_key','week-1').maybeSingle()
-  if(lookupError) query('/workspace','save-failed')
+  if(lookupError) query('/workspace?view=evidence','save-failed')
   const {error}=existing?await db.from('submissions').update(p.data!).eq('user_id',user.id).eq('lesson_key','week-1'):await db.from('submissions').insert({user_id:user.id,lesson_key:'week-1',...p.data!})
-  if(error) query('/workspace','save-failed')
-  query('/workspace','saved')
+  if(error) query('/workspace?view=evidence','save-failed')
+  query('/workspace?view=evidence','saved')
 }

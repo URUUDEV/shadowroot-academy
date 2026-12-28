@@ -1,0 +1,4 @@
+'use client'
+import {useState} from 'react'
+const answers=['The browser and HTML alone','The backend must check the signed-in user and permission','Anyone who knows the page address']
+export function ConceptCheck(){const [answer,setAnswer]=useState<number|null>(null);return <div className="concept-check"><h3>Check your understanding</h3><p>When TaskHub eventually stores private tasks, what should decide whether someone can edit a task?</p><div className="choices">{answers.map((a,i)=><button type="button" className={'choice '+(answer===i?'selected':'')} key={a} aria-pressed={answer===i} onClick={()=>setAnswer(i)}>{a}</button>)}</div>{answer!==null&&<p role="status" className={'feedback '+(answer!==1?'bad':'')}>{answer===1?'Correct! A server must enforce permissions regardless of what is visible in the browser.':'Not quite. Browser controls can be changed or bypassed. Try again.'}</p>}</div>}

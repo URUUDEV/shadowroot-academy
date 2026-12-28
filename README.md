@@ -41,3 +41,11 @@ Sign in, enroll an authenticator or verify an existing factor, then access /inst
 
 ## Testing
 The eight tests in tests/admissions.test.ts run the actual migration against an in-process PostgreSQL implementation with simulated Supabase auth claims. They verify ownership, privilege boundaries, MFA guard, guardian requirement, cohort capacity and audited enrollment. Not a replacement for a live Supabase integration test. No real client/student information is present.
+
+## Academy design and module update
+- Original Academy flyer and identity artwork are used unchanged; the visual system uses the flyer’s black, white and bright green palette.
+- Public landing page distinguishes orientation on 31 Dec 2026 from teaching starting Monday 4 Jan 2027. Later Monday dates on the learning path are proposed and future lesson content is marked planned.
+- Learner modules: Overview, learning path, Week 1 concept check, mission-specific sandbox links, private Week 1 evidence, generic PDF handouts and private enrollment records.
+- Instructor modules: overview, filtered admissions, enrolled learner registry, evidence review (code displayed as text), audit history and MFA.
+- These modules use the existing schema and policies; no new migration, environment or authentication settings are required. Generic course handouts are static public files, not learner-specific records. The evidence and enrollment routes remain protected.
+- The practice lab is still fictional and session-only within the sandbox; only explicitly saved evidence is an official record. Future lessons, personalized scheduling, and instructor grading/feedback are not yet implemented.
