@@ -19,6 +19,6 @@ export async function requireInstructor(){
 export async function requireLearner(){
   const {db,user}=await requireUser()
   const {data:enrollment,error}=await db.from('enrollments').select('programme,cohort,learner_code,active').eq('user_id',user.id).maybeSingle()
-  if(error||!enrollment||!enrollment.active) redirect('/apply')
+  if(error||!enrollment||!enrollment.active) redirect('/workspace?message=admission-required')
   return {db,user,enrollment}
 }

@@ -61,7 +61,7 @@ export async function submitApplication(form:FormData){
   const {safety,privacy,...data}=parsed.data!
   const {error}=await db.from('applications').insert({...data,user_id:user.id,agreement_version:'2026-12-28-v1'})
   if(error) query('/apply','submission-failed')
-  query('/apply','submitted')
+  query('/workspace','application-submitted')
 }
 export async function reviewApplication(form:FormData){
   const {db}=await requireInstructor()
