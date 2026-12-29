@@ -1,9 +1,10 @@
 'use server'
 import {redirect} from 'next/navigation'
 import {z} from 'zod'
-import {configured,supabase} from '@/lib/supabase/server'
+import {configured,supabase,googleProviderEnabled} from '@/lib/supabase/server'
 import {requireUser,requireInstructor,requireLearner} from '@/lib/access'
 import {authCode,confirmationURL,emailSchema,loginFailure,registrationFailure,signinSchema,registrationSchema,signupMetadata} from '@/lib/auth-flow'
+import {onboardingCallback,staffSignupSchema} from '@/lib/onboarding'
 const query=(path:string,message:string)=>redirect(path+(path.includes('?')?'&':'?')+'message='+encodeURIComponent(message))
 export async function login(form:FormData){
   if(!configured()) query('/login','setup')
@@ -34,11 +35,12 @@ export async function signup(form:FormData){
   query('/login?mode=verify','verify')
 }
 export async function resendConfirmation(form:FormData){
-  const path='/login?mode=verify'
+  const staff=form.get('flow')==='staff'
+  const path=staff?'/staff/register?mode=verify':'/login?mode=verify'
   if(!configured()) query(path,'setup')
   const email=emailSchema.safeParse(form.get('email'))
   if(!email.success) query(path,'invalid-email')
-  const callback=confirmationURL(process.env.NEXT_PUBLIC_APP_URL)
+  const callback=onboardingCallback(process.env.NEXT_PUBLIC_APP_URL,staff?'staff':null)
   if(!callback) query(path,'setup')
   const db=await supabase()
   const {error}=await db.auth.resend({type:'signup',email:email.data!,options:{emailRedirectTo:callback!}})
@@ -50,6 +52,45 @@ export async function resendConfirmation(form:FormData){
   // Do not reveal whether an account exists.
   query(path,'resent')
 }
+
+export async function googleLogin(form:FormData){
+ const flow=form.get('flow')
+ const path=flow==='staff'?'/staff/register':'/login'
+ if(!configured()) query(path,'setup')
+ if(!await googleProviderEnabled())query(path,'google-unavailable')
+ const callback=onboardingCallback(process.env.NEXT_PUBLIC_APP_URL,flow)
+ if(!callback) query(path,'setup')
+ const db=await supabase()
+ const {data,error}=await db.auth.signInWithOAuth({provider:'google',options:{redirectTo:callback!,queryParams:{prompt:'select_account'}}})
+ if(error||!data.url) query(path,'google-unavailable')
+ redirect(data.url!)
+}
+export async function staffIdentity(form:FormData){
+ const path='/staff/register'
+ if(!configured())query(path,'setup')
+ const mode=form.get('mode')
+ const parsed=(mode==='signup'?staffSignupSchema:signinSchema).safeParse(Object.fromEntries(form))
+ if(!parsed.success)query(path,'invalid')
+ const db=await supabase()
+ if(mode==='signup'){
+  const callback=onboardingCallback(process.env.NEXT_PUBLIC_APP_URL,'staff')
+  if(!callback)query(path,'setup')
+  const {data,error}=await db.auth.signUp({...parsed.data!,options:{emailRedirectTo:callback!}})
+  if(error)query(path,registrationFailure(error))
+  if(!data.session)query(path,'verify')
+ }else{
+  const {data,error}=await db.auth.signInWithPassword(parsed.data!)
+  if(error||!data.session)query(path,error?loginFailure(error):'auth-unavailable')
+ }
+ redirect(path)
+}
+export async function acceptStaffInvitation(){
+ const {db}=await requireUser()
+ const {data,error}=await db.rpc('claim_instructor_invitation')
+ if(error||data!==true)query('/staff/register','not-approved')
+ redirect('/security')
+}
+
 export async function logout(){
   if(configured()){const db=await supabase();await db.auth.signOut()}
   redirect('/')
