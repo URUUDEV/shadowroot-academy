@@ -107,11 +107,11 @@ export async function submitApplication(form:FormData){
 }
 export async function reviewApplication(form:FormData){
   const {db}=await requireInstructor()
-  const parsed=z.object({id:z.string().uuid(),decision:z.enum(['approved','waitlisted','needs_info']),guardian:z.enum(['yes','no'])}).safeParse(Object.fromEntries(form))
+  const parsed=z.object({id:z.string().uuid(),decision:z.enum(['approved','waitlisted','needs_info']),guardian:z.enum(['yes','no']),payment:z.enum(['yes','no']).optional()}).safeParse(Object.fromEntries(form))
   if(!parsed.success) query('/instructor?view=admissions','invalid')
-  const {id,decision,guardian}=parsed.data!
-  const {error}=await db.rpc('review_application',{p_id:id,p_decision:decision,p_guardian_verified:guardian==='yes'})
-  if(error) query('/instructor?view=admissions','review-failed')
+  const {id,decision,guardian,payment}=parsed.data!
+  const {error}=await db.rpc('review_application_with_payment',{p_id:id,p_decision:decision,p_guardian_verified:guardian==='yes',p_payment_confirmed:payment==='yes'})
+  if(error) query('/instructor?view=admissions',error.message.includes('Payment must be confirmed')?'payment-required':error.message.includes('Cohort is full')?'cohort-full':error.message.includes('Guardian consent')?'guardian-required':'review-failed')
   query('/instructor?view=admissions','reviewed')
 }
 export async function submitEvidence(form:FormData){
