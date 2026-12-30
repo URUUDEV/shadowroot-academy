@@ -1,6 +1,10 @@
 import {createServerClient} from '@supabase/ssr'
 import {NextRequest,NextResponse} from 'next/server'
 export async function proxy(request:NextRequest){
+  if(request.nextUrl.hostname==='shadowroot-academy-cyan.vercel.app'&&['/','/login','/staff/register'].includes(request.nextUrl.pathname)){
+    const canonical=new URL(request.nextUrl.pathname+request.nextUrl.search,'https://shadowroot.b34stweb.com')
+    return NextResponse.redirect(canonical,307)
+  }
   let response=NextResponse.next({request})
   const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
   if(!url||!key) return response
