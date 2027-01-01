@@ -1,0 +1,28 @@
+import {PGlite} from '@electric-sql/pglite'
+import {beforeAll,afterAll,it,expect} from 'vitest'
+import {readFileSync} from 'node:fs'
+import {badges,catDate,dailyChallenge} from '../lib/learner-operations'
+const db=new PGlite(),ids=Array.from({length:5},(_,i)=>'70000000-0000-4000-8000-'+String(i+1).padStart(12,'0'))
+const [staff,free,paid,other,pending]=ids
+let group:string,individual:string,future:string
+const secret='fake-cron-test-secret'
+async function actor(id:string|null,aal='aal1'){await db.exec('reset role');await db.query("select set_config('request.jwt.claims',$1,false)",[JSON.stringify(id?{sub:id,aal}:{})]);await db.exec(id?'set role authenticated':'set role anon')}
+async function mark(c:string,u:string,status:string){return db.query('select public.record_attendance($1,$2,$3)',[c,u,status])}
+async function fixtureClass(programme:string,learner:string|null,offset:string){return (await db.query<{id:string}>("insert into public.live_classes(programme,learner_user_id,title,starts_at,duration,join_url,created_by) values($1,$2,'Test class',now()+$3::interval,60,'https://meet.google.com/abc-defg-hij',$4) returning id",[programme,learner,offset,staff])).rows[0].id}
+beforeAll(async()=>{
+ await db.exec(`create role anon;create role authenticated;create schema auth;create table auth.users(id uuid primary key);create function auth.jwt() returns jsonb language sql stable as $$select coalesce(nullif(current_setting('request.jwt.claims',true),''),'{}')::jsonb$$;create function auth.uid() returns uuid language sql stable as $$select (auth.jwt()->>'sub')::uuid$$;grant usage on schema auth to authenticated,anon;grant execute on function auth.jwt(),auth.uid() to authenticated,anon;`)
+ for(const id of ids)await db.query('insert into auth.users values($1)',[id])
+ for(const f of ['migrations/20261228000000_cohort_launch.sql','manual/02_learning_mastery_and_live_classes.sql','manual/04_shared_orientation.sql','manual/10_academy_chat.sql','manual/11_announcements_and_push.sql','manual/12_learner_operations.sql','manual/13_class_reminders.sql'])await db.exec(readFileSync(new URL('../supabase/'+f,import.meta.url),'utf8'))
+ await db.query("insert into reminders_private.config(secret_hash) values(sha256(convert_to($1,'UTF8')))",[secret])
+ await db.query('insert into public.instructors(user_id) values($1)',[staff])
+ for(const [id,programme] of [[free,'free'],[paid,'private'],[other,'private']]){
+ const a=await db.query<{id:string}>("insert into public.applications(user_id,display_name,age_band,programme,experience,goal,agreement_version,status) values($1,'Test learner','adult',$2,'none','Learn to build apps','2026-12-28-v1','approved') returning id",[id,programme])
+ await db.query("insert into public.enrollments(user_id,application_id,programme,created_at) values($1,$2,$3,now()-interval '1 day')",[id,a.rows[0].id,programme])
+ }
+ group=await fixtureClass('free',null,'-1 minute');individual=await fixtureClass('private',paid,'-1 minute');future=await fixtureClass('private',paid,'2 hours')
+},30000)
+afterAll(()=>db.close())
+it('uses CAT date rollover and participation badges independently from mastery',()=>{expect(catDate(Date.parse('2027-01-01T22:00:00Z'))).toBe('2027-01-02');expect(dailyChallenge('2027-01-01').title).toBe('Build a welcome page');expect(badges({ready:5,missions:0,practice:3,attended:1}).map(x=>x.earned)).toEqual([true,false,false,true,true])})
+it('only MFA instructors mark eligible attendance and cannot mark future classes too early',async()=>{await actor(free);await expect(mark(group,free,'present')).rejects.toThrow();await actor(staff);await expect(mark(group,free,'present')).rejects.toThrow();await actor(staff,'aal2');await expect(mark(group,paid,'present')).rejects.toThrow();await expect(mark(individual,other,'present')).rejects.toThrow();await expect(mark(future,paid,'present')).rejects.toThrow();await mark(group,free,'late');await mark(individual,paid,'present');await actor(free);expect((await db.query('select status from public.class_attendance')).rows).toEqual([{status:'late'}]);await expect(db.query("update public.class_attendance set status='present'")).rejects.toThrow()})
+it('checklist and daily practice are self-recorded only for approved learners',async()=>{await actor(pending);await expect(db.query("select public.set_checklist('device',true)")).rejects.toThrow();await actor(free);await db.query("select public.set_checklist('device',true)");await db.query("select public.save_daily_practice('Fictional code and expected test results.')");await db.query("select public.save_daily_practice('Revised fictional code and test results.')");expect((await db.query('select practice_date from public.daily_practice')).rows).toHaveLength(1);await actor(other);expect((await db.query('select * from public.daily_practice')).rows).toHaveLength(0);expect((await db.query('select * from public.learner_checklist')).rows).toHaveLength(0)})
+it('scheduled reminder claims are secret-gated, isolated, and idempotent',async()=>{for(const [id,i] of [[free,1],[paid,2],[other,3]] as const){await actor(id);await db.query('select public.save_push_device($1,$2,$3)',['https://fcm.googleapis.com/fcm/send/test'+i,'A'.repeat(87),'A'.repeat(22)])}await actor(null);await expect(db.query("select * from public.claim_due_class_reminders('wrong')")).rejects.toThrow();expect((await db.query('select endpoint from public.claim_due_class_reminders($1)',[secret])).rows).toEqual([{endpoint:'https://fcm.googleapis.com/fcm/send/test2'}]);expect((await db.query('select endpoint from public.claim_due_class_reminders($1)',[secret])).rows).toHaveLength(0)})
