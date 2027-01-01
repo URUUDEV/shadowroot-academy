@@ -2,13 +2,15 @@
 import {requireInstructor,requireUser} from '@/lib/access'
 import {z} from 'zod'
 import {CHAT_MAX} from '@/lib/chat'
+import {dispatchPush} from '@/lib/web-push'
 export type ChatResult={ok:boolean;message:string}
 export async function sendChat(input:{learner:string|null;body:string}):Promise<ChatResult>{
  const {db}=await requireUser()
  const p=z.object({learner:z.string().uuid().nullable(),body:z.string().trim().min(1).max(CHAT_MAX)}).safeParse(input)
  if(!p.success)return {ok:false,message:'Enter a message of 1–1500 characters.'}
- const {error}=await db.rpc('send_chat_message',{p_learner:p.data.learner,p_body:p.data.body})
+ const {data,error}=await db.rpc('send_chat_message',{p_learner:p.data.learner,p_body:p.data.body})
  if(error)return {ok:false,message:error.message.includes('Message rate limit')?'Please wait a minute before sending more messages.':'Message not sent. Check your access and retry.'}
+ if(typeof data==='string')await dispatchPush(db,data,'chat')
  return {ok:true,message:'Message sent.'}
 }
 export async function reportChat(input:{id:string;reason:string}):Promise<ChatResult>{
