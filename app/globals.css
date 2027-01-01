@@ -37,3 +37,20 @@ body{background:var(--bg);font-family:Arial,Helvetica,system-ui,sans-serif}
 .announcement-item{border-top:1px solid #294537;padding:18px 0}.announcement-item .sectionhead{margin:0}.announcement-item small{color:#97ada1}.announcement-item p{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:10px}
 
 .achievement{border:1px solid #294537;border-radius:10px;padding:14px}.achievement h3{margin-top:10px}.attendance-form{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.attendance-form select{width:auto;min-width:120px}
+
+/* Week one: guided knowledge checks, safe debugging and evidence-based skill progress */
+.knowledge-practice .sectionhead,.debug-coach .sectionhead{margin-top:0}
+.knowledge-practice button:disabled,.coach-hint button:disabled{opacity:.7;cursor:default}
+.knowledge-practice .predict-question{min-width:0}
+.knowledge-practice .choices button{text-align:left}
+.debug-coach{border-top:1px solid #397755;margin-top:18px;padding-top:14px}
+.coach-hint{padding:12px 0;border-top:1px solid #294537}
+.coach-tip{display:block;margin:8px 0;line-height:1.5}
+.coach-tip small{display:block;font-weight:700;color:#9bd2a8;margin-bottom:3px}
+.skill-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:18px 0}
+.skill-item{border:1px solid #294537;border-radius:10px;padding:16px;min-width:0}
+.skill-item h3{margin:10px 0 6px}
+.skill-item p{margin:6px 0}
+.skill-status{display:inline-block;font-size:12px;text-transform:capitalize;color:#d7b776}
+.skill-passed{color:#8ef5a7}
+@media(max-width:650px){.skill-grid{grid-template-columns:1fr}.knowledge-practice .sectionhead{flex-wrap:wrap}}
