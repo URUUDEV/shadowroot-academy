@@ -6,6 +6,7 @@ import {Shell,Notice} from '@/components/shell'
 import {validWeek,type CourseLesson,type CourseAttempt} from '@/lib/course-publishing'
 import {submitCourse} from '@/app/instructor/lessons/actions'
 import {FrontendEvidence} from '@/components/frontend-evidence'
+import {ProjectSecurityChecklist} from '@/components/project-security-checklist'
 import {WeekTwoChecks} from '@/components/week-two-checks'
 import {FrontendLab} from '@/components/frontend-lab'
 import {EvidenceEditor} from '@/components/source-editor'
@@ -19,6 +20,7 @@ export default async function Week({params,searchParams}:{params:Promise<{week:s
  return <Shell title={'Week '+week} programme={enrollment.programme}><div className="lessonhead"><div className="eyebrow">Week {String(week).padStart(2,'0')} · Guided practical</div><h1>{lesson.title}</h1><Link className="linktext" href="/learn">← Learning path</Link></div>
  <div className="card"><h2>Understand the concept</h2><div className="lesson-text">{lesson.lesson}</div><div className="callout"><b>Secure by design</b><p>{lesson.security}</p></div></div>
  {week===2&&<WeekTwoChecks/>}
+ {week===3&&<ProjectSecurityChecklist practice/>}
  <div className="card formsection"><h2>Apply what you learned</h2><div className="lesson-text">{lesson.task}</div></div>
  {attemptError?<Notice error text="Unable to verify your submission. Refresh before trying again."/>:<>{message==='failed'&&<Notice error text="Unable to save this submission. Check access and try again."/>}{message==='invalid'&&<Notice error text="Complete each required field before submitting."/>}
  {attempt&&<div className="card formsection mastery-result"><div className="sectionhead" style={{marginTop:0}}><h2>{attempt.completed?'Task passed':'Improve and retry'}</h2><strong className="score">{attempt.score}%</strong></div><div className="bar"><span style={{width:attempt.score+'%'}}/></div><ul className="check-results">{Object.entries(attempt.checks).map(([k,v])=><li key={k}>{v?'✓':'○'} {k}</li>)}</ul><p>Attempt {attempt.attempts}. {attempt.completed?'The next week opens when your instructor releases it.':'All three submission checks must pass.'}</p>{attempt.feedback&&<div className="callout"><b>Instructor feedback</b><p className="lesson-text">{attempt.feedback}</p></div>}{attempt.completed&&<div className="actions"><Link className="primary" href="/learn">Continue learning</Link><a className="outline" href="/documents/progress">Progress PDF ↓</a></div>}</div>}
