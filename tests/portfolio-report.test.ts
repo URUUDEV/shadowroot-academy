@@ -1,0 +1,13 @@
+import {describe,it,expect} from 'vitest'
+import {reportWeek,weekWindow,dateInWeek,attendanceSummary,portfolioItems,privateStarter,fillPrivateStarter} from '../lib/portfolio-report'
+describe('cohort weekly report windows',()=>{
+ it('validates only a single whole programme week',()=>{for(const w of ['1','8'])expect(reportWeek(w)).toBe(Number(w));for(const w of ['0','9','1.0','01','1/2',null,['1']])expect(reportWeek(w)).toBeNull()})
+ it('places Week 1 Monday–Sunday and excludes the orientation',()=>{expect(weekWindow(1)).toEqual({start:'2027-01-04',end:'2027-01-10'});expect(weekWindow(8).end).toBe('2027-02-28');expect(dateInWeek('2027-01-01',1)).toBe(false);expect(dateInWeek('2027-01-10',1)).toBe(true);expect(()=>weekWindow(9)).toThrow()})
+ it('counts attendance by class date in CAT without treating missing records as absence',()=>{expect(attendanceSummary([{status:'present',starts_at:'2027-01-03T22:00:00Z'},{status:'late',starts_at:'2027-01-10T21:59:00Z'},{status:'absent',starts_at:'2027-01-10T22:00:00Z'},{status:'excused',starts_at:'2027-01-01T17:00:00Z'}],1)).toEqual({present:1,late:1,absent:0,excused:0})})
+})
+describe('private portfolio',()=>{
+ it('does not invent projects or publish empty work',()=>{expect(portfolioItems(null,null,[])).toEqual([]);expect(portfolioItems({code:' ',reflection:'',completed:false,score:0},null,[])).toEqual([])})
+ it('keeps submitted and marked work distinct, text-only, in weekly order',()=>{const items=portfolioItems({code:'<script>alert(1)</script>',reflection:'explain',completed:false,score:30},{code:'',reflection:'my explanation'},[{week:4,evidence:'api',reflection:'test',completed:true,score:100},{week:2,evidence:'css',reflection:'test',completed:false,score:66},{week:9,evidence:'not a week',reflection:'ignore',completed:true,score:100}]);expect(items.map(x=>x.key)).toEqual(['html','evidence','week-2','week-4']);expect(items[0].status).toBe('Needs revision');expect(items[1].score).toBeNull();expect(items.every(i=>i.filename.endsWith('.txt'))).toBe(true)})
+ it('fills only empty fields and preserves existing plan content',()=>{const existing={goal:'Custom goal',focus:'  ',assignment:'Custom task',success_criteria:''};expect(fillPrivateStarter(existing)).toEqual({goal:'Custom goal',focus:privateStarter.focus,assignment:'Custom task',success_criteria:privateStarter.success_criteria});expect(existing.focus).toBe('  ')})
+ it('provides a starter private plan without personal data or payment details',()=>{expect(Object.keys(privateStarter)).toEqual(['goal','focus','assignment','success_criteria']);expect(privateStarter.success_criteria).toContain('secrets')})
+})

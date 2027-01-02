@@ -1,15 +1,40 @@
 import {NextRequest,NextResponse} from 'next/server'
 import {Document,Page,Text,View,StyleSheet,renderToBuffer} from '@react-pdf/renderer'
 import {missions,weeks} from '@/lib/curriculum'
+import {reportWeek,weekWindow,attendanceSummary,dateInWeek} from '@/lib/portfolio-report'
+import {weeklyReportDocument} from '@/lib/weekly-report-document'
 import {configured,supabase} from '@/lib/supabase/server'
 export const runtime='nodejs'
 const styles=StyleSheet.create({page:{padding:44,fontSize:11,color:'#152620',fontFamily:'Helvetica',lineHeight:1.55},brand:{fontSize:13,fontWeight:'bold',color:'#226544',letterSpacing:1.4},heading:{fontSize:24,fontWeight:'bold',marginTop:24,marginBottom:12},muted:{fontSize:10,color:'#53675e',marginBottom:14},row:{padding:10,borderBottomWidth:1,borderBottomColor:'#d6dfd9'},label:{fontSize:9,color:'#53675e',marginBottom:2},value:{fontSize:12},notice:{backgroundColor:'#e8f3e8',padding:12,marginTop:22},footer:{position:'absolute',bottom:32,left:44,right:44,fontSize:9,color:'#53675e'}})
 export async function GET(_request:NextRequest,{params}:{params:Promise<{kind:string}>}){
  const {kind}=await params
- if(!['application','admission','progress'].includes(kind))return new NextResponse('Not found',{status:404})
+ if(!['application','admission','progress','weekly'].includes(kind))return new NextResponse('Not found',{status:404})
  if(!configured())return new NextResponse('Not available',{status:503})
  const db=await supabase(),{data:{user},error}=await db.auth.getUser()
  if(error||!user)return new NextResponse('Unauthorized',{status:401})
+ if(kind==='weekly'){
+  const week=reportWeek(_request.nextUrl.searchParams.get('week'))
+  if(week===null)return new NextResponse('Invalid programme week',{status:400})
+  const {data:e,error:ee}=await db.from('enrollments').select('learner_code,programme,active').eq('user_id',user.id).maybeSingle()
+  if(ee||!e?.active)return new NextResponse('Not authorized',{status:403})
+  const window=weekWindow(week),title=weeks[week-1].title
+  const [attendance,classes,practice,work,assessment]=await Promise.all([
+   db.from('class_attendance').select('class_id,status').eq('user_id',user.id),
+   db.from('live_classes').select('id,starts_at'),
+   db.from('daily_practice').select('practice_date').eq('user_id',user.id).gte('practice_date',window.start).lte('practice_date',window.end),
+   week===1?db.from('learning_progress').select('step,score,completed,attempts').eq('user_id',user.id).order('step'):db.from('course_attempts').select('week,score,completed,attempts').eq('user_id',user.id).eq('week',week),
+   week===1?db.from('week_one_reviews').select('score,mastered,safety_ok').eq('user_id',user.id).maybeSingle():Promise.resolve({data:null,error:null})
+  ])
+  if(attendance.error||classes.error||practice.error||work.error||assessment.error)return new NextResponse('Weekly report unavailable',{status:503})
+  const marked=(attendance.data||[]).flatMap(r=>{const c=classes.data?.find(c=>c.id===r.class_id);return c?[{status:r.status,starts_at:c.starts_at}]:[]})
+  const counts=attendanceSummary(marked,week)
+  const rows=week===1?missions.map((m,i)=>({label:'Mission '+(i+1)+': '+m.title,record:work.data?.find(r=>'step' in r&&r.step===i+1)})):[{label:weeks[week-1].deliverable,record:work.data?.[0]}]
+  const practiceDays=(practice.data||[]).filter(r=>dateInWeek(r.practice_date,week)).length
+  const report=weeklyReportDocument({week,title,learnerCode:e.learner_code,programme:e.programme,window,rows,counts,practiceDays,assessment:assessment.data,generated:new Date().toLocaleDateString('en-GB',{timeZone:'Africa/Lusaka'})})
+  const buffer=await renderToBuffer(report)
+  // Filenames contain no user-provided values; response is never cached.
+  return new NextResponse(new Uint8Array(buffer),{headers:{'Content-Type':'application/pdf','Content-Disposition':'attachment; filename="Shadowroot_Week_'+week+'_Report.pdf"','Cache-Control':'private, no-store'}})
+ }
  if(kind==='progress'){
   const {data:e,error:ee}=await db.from('enrollments').select('learner_code,programme,active').eq('user_id',user.id).maybeSingle()
   if(ee||!e?.active)return new NextResponse('Not authorized',{status:403})
