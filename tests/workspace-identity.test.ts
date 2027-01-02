@@ -13,7 +13,8 @@ describe('workspace identity and navigation',()=>{
   const free=workspaceNavigation(false,false,'free').flatMap(g=>g.items),paid=workspaceNavigation(false,false,'private').flatMap(g=>g.items)
   expect(free).toHaveLength(19);expect(paid).toHaveLength(20);expect(new Set(free.map(i=>i.href)).size).toBe(19)
   expect(free.some(i=>i.href==='/mentorship')).toBe(false);expect(paid.some(i=>i.href==='/mentorship')).toBe(true)
-  expect(workspaceNavigation(true,false).flatMap(g=>g.items)).toHaveLength(20)
+  expect(workspaceNavigation(true,false).flatMap(g=>g.items)).toHaveLength(21)
+  expect(free.some(i=>i.href==='/instructor/analytics')).toBe(false);expect(paid.some(i=>i.href==='/instructor/analytics')).toBe(false)
   expect(workspaceNavigation(false,true).flatMap(g=>g.items).map(i=>i.href)).toEqual(['/workspace','/apply','/demo/index.html'])
  })
  it('keeps active states for nested lesson/classroom routes and distinct query views',()=>{
