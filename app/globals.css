@@ -54,3 +54,5 @@ body{background:var(--bg);font-family:Arial,Helvetica,system-ui,sans-serif}
 .skill-status{display:inline-block;font-size:12px;text-transform:capitalize;color:#d7b776}
 .skill-passed{color:#8ef5a7}
 @media(max-width:650px){.skill-grid{grid-template-columns:1fr}.knowledge-practice .sectionhead{flex-wrap:wrap}}
+
+.tutor-coach .sectionhead{margin-top:0}.tutor-coach .callout h3{margin:12px 0 4px}.tutor-coach .callout p{margin-top:4px}.tutor-coach button:disabled{opacity:.65;cursor:wait}.tutor-coach .actions{flex-wrap:wrap}

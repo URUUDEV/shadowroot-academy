@@ -1,0 +1,14 @@
+import {it,expect,vi,describe} from 'vitest'
+import {parseTutorRequest,guideFor,helpTopics,recommendedMission,tutorPrompt,safeTutorOutput,tutorConfigured,AI_MAX_TOKENS,AI_MODEL} from '../lib/tutor'
+import {requestTutorExplanation} from '../lib/tutor-provider'
+describe('guided tutor',()=>{
+ it('covers every mission and three types of help without a live service',()=>{for(let step=1;step<=6;step++)for(const topic of helpTopics){expect(guideFor(step,topic)?.tryNext).toBeTruthy();expect(tutorPrompt(step,topic)).toHaveLength(2)}})
+ it('recommends the next unlocked mission, even if a later mission is recorded',()=>{expect(recommendedMission([{step:1,completed:true,attempts:1,score:100},{step:2,completed:false,attempts:2,score:30},{step:3,completed:true,attempts:1,score:100}])).toMatchObject({step:2,topic:'debug',finished:false});expect(recommendedMission([]).step).toBe(1)})
+ it('accepts only fixed curriculum identifiers, rejecting code, names and free text',()=>{expect(parseTutorRequest({step:1,topic:'explain'})).toEqual({step:1,topic:'explain'});for(const value of [{step:7,topic:'debug'},{step:1,topic:'explain',prompt:'secret data'},{step:'1',topic:'debug'},{step:1,topic:'arbitrary personal details'},{step:1.2,topic:'debug'},null])expect(parseTutorRequest(value)).toBeNull()})
+ it('requires explicit enablement and two nonempty credentials',()=>{expect(tutorConfigured({})).toBe(false);expect(tutorConfigured({ACADEMY_AI_TUTOR_ENABLED:'true',AI_GATEWAY_API_KEY:'fake',ACADEMY_TUTOR_QUOTA_SECRET:'too short'})).toBe(false);expect(tutorConfigured({ACADEMY_AI_TUTOR_ENABLED:'true',AI_GATEWAY_API_KEY:'fake',ACADEMY_TUTOR_QUOTA_SECRET:'x'.repeat(32)})).toBe(true)})
+ it('rejects suspicious or oversized model responses',()=>{for(const x of ['https://bad.example','<script>bad</script>','person@example.com is your address','x'.repeat(1001),'password: abc'])expect(safeTutorOutput(x)).toBeNull()})
+})
+describe('provider adapter',()=>{
+ it('sends only fixed curriculum context and a bounded output budget',async()=>{const f=vi.fn(async()=>new Response(JSON.stringify({choices:[{message:{content:'Imagine a library. Who needs to see the book records?'}}]}),{status:200}));expect(await requestTutorExplanation(1,'example','fake',f as typeof fetch)).toContain('library');const options=f.mock.calls[0] as unknown as [string,RequestInit];const body=JSON.parse(String(options[1].body));expect(options[0]).toBe('https://ai-gateway.vercel.sh/v1/chat/completions');expect(body).toMatchObject({model:AI_MODEL,max_tokens:AI_MAX_TOKENS,stream:false});expect(body.messages).toEqual(tutorPrompt(1,'example'));expect(body.tools).toBeUndefined()})
+ it('falls back on provider failures without retries',async()=>{const f=vi.fn(async()=>new Response('unavailable',{status:402}));expect(await requestTutorExplanation(2,'debug','fake',f as typeof fetch)).toBeNull();expect(f).toHaveBeenCalledTimes(1)})
+})
