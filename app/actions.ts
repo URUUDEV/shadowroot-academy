@@ -127,7 +127,7 @@ export async function submitEvidence(form:FormData){
 export async function markLearningTask(form:FormData){
  const {db}=await requireLearner()
  const p=z.object({step:z.coerce.number().int().min(1).max(6),answer:z.coerce.number().int().min(0).max(3),reflection:z.string().trim().min(20).max(1500),code:z.string().max(25000)}).safeParse(Object.fromEntries(form))
- if(!p.success) query('/lab','invalid')
+ if(!p.success){const step=z.coerce.number().int().min(1).max(6).safeParse(form.get('step'));query(step.success?'/lab?step='+step.data:'/lab','invalid')}
  const {step,answer,reflection,code}=p.data!
  const {error}=await db.rpc('mark_learning_task',{p_step:step,p_answer:answer,p_reflection:reflection,p_code:code})
  query('/lab?step='+step,error?'mark-failed':'marked')
