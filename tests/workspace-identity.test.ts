@@ -22,5 +22,6 @@ describe('workspace identity and navigation',()=>{
   expect(isNavigationActive('/workspace','/workspace','evidence')).toBe(false)
   expect(isNavigationActive('/workspace?view=evidence','/workspace','evidence')).toBe(true)
   expect(isNavigationActive('/instructor','/instructor/classroom',null)).toBe(false)
+  expect(isNavigationActive('/instructor/operations','/instructor/operations','followup')).toBe(true)
  })
 })

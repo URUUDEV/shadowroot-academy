@@ -1,4 +1,4 @@
-export type IconName='dashboard'|'book'|'code'|'video'|'git'|'download'|'clipboard'|'library'|'id'|'award'|'chat'|'bell'|'checklist'|'target'|'calendar'|'skills'|'portfolio'|'chart'|'spark'|'users'|'presentation'|'shield'|'history'|'logout'|'arrow'|'lock'|'check'|'user'|'clock'|'chevron'|'help'
+export type IconName='dashboard'|'book'|'code'|'video'|'git'|'download'|'clipboard'|'library'|'id'|'award'|'chat'|'bell'|'checklist'|'target'|'calendar'|'skills'|'portfolio'|'chart'|'spark'|'users'|'presentation'|'shield'|'history'|'logout'|'arrow'|'lock'|'check'|'user'|'clock'|'chevron'|'help'|'menu'|'close'
 export type NavItem={href:string;icon:IconName;label:string}
 export type NavGroup={label:string;items:NavItem[]}
 const item=(href:string,icon:IconName,label:string):NavItem=>({href,icon,label})
@@ -23,6 +23,14 @@ export function workspaceNavigation(instructor:boolean,applicant:boolean,program
 }
 export function isNavigationActive(href:string,path:string,view:string|null){
  const [base,q]=href.split('?'),target=q?new URLSearchParams(q).get('view'):null
- if(path===base)return target===view
+ if(path===base)return base==='/workspace'||base==='/instructor'?target===view:!target
  return !target&&(base==='/learn'||base==='/live')&&path.startsWith(base+'/')
+}
+
+/** Only quick links already available to this role appear in the small-screen navigation. */
+export function mobileNavigation(instructor:boolean,applicant:boolean,programme?:string){
+ const all=workspaceNavigation(instructor,applicant,programme).flatMap(g=>g.items)
+ const paths=instructor?['/instructor','/instructor/operations','/instructor/classroom','/instructor/classes']:applicant?['/workspace','/apply','/demo/index.html']:['/workspace',programme==='private'?'/mentorship':'/learn','/lab','/live']
+ const names=instructor?['Home','Readiness','Classroom','Schedule']:applicant?['Home','Application','Practice']:['Home',programme==='private'?'Mentorship':'Learn','Code','Live']
+ return paths.flatMap((p,i)=>{const entry=all.find(a=>a.href===p);return entry?[{...entry,label:names[i]}]:[]})
 }

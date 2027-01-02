@@ -32,7 +32,9 @@ const shapes:Record<IconName,ReactNode>={
  user:<><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></>,
  clock:<><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></>,
  chevron:<path d="m9 6 6 6-6 6"/>,
- help:<><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4 3c-1 .5-1 1-1 2m0 3h.01"/></>
+ help:<><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4 3c-1 .5-1 1-1 2m0 3h.01"/></>,
+ menu:<path d="M4 6h16M4 12h16M4 18h16"/>,
+ close:<path d="m6 6 12 12M18 6 6 18"/>
 }
 export function Icon({name,size=20,className}:{name:IconName;size?:number;className?:string}){
  return <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">{shapes[name]}</svg>
