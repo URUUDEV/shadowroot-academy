@@ -1,10 +1,16 @@
 export const dynamic='force-dynamic'
 import {requireLearner} from '@/lib/access'
 import {Shell,Notice} from '@/components/shell'
-import {SkillEvidence} from '@/components/skill-evidence'
+import {LearnerSkillTree} from '@/components/skill-tree'
+import {skillTree} from '@/lib/skill-tree'
 import Link from 'next/link'
 export default async function Skills(){
  const {db,user,enrollment}=await requireLearner()
- const [progress,assessment]=await Promise.all([db.from('learning_progress').select('step,completed,score,attempts').eq('user_id',user.id),db.from('week_one_reviews').select('score,mastered,safety_ok').eq('user_id',user.id).maybeSingle()])
- return <Shell title="My skills" programme={enrollment.programme}><div className="lessonhead"><div className="eyebrow">Week 01 · Skill development</div><h1>My skills</h1><p>See which foundation missions have been passed, what to practise next, and whether your instructor has verified mastery.</p></div>{progress.error||assessment.error?<Notice error text="Your official evidence could not be loaded. Refresh before using this report."/>:<section className="card"><SkillEvidence rows={progress.data||[]} assessment={assessment.data} learner/></section>}<div className="actions"><Link className="primary" href="/lab">Return to coding workspace</Link><a className="outline" href="/documents/progress">Progress PDF ↓</a><Link className="outline" href="/reports">Weekly reports</Link><Link className="outline" href="/tutor">Get guided help</Link></div></Shell>
+ const [progress,assessment,attempts,lessons]=await Promise.all([
+  db.from('learning_progress').select('step,completed,score,attempts').eq('user_id',user.id),
+  db.from('week_one_reviews').select('score,mastered,safety_ok').eq('user_id',user.id).maybeSingle(),
+  db.from('course_attempts').select('week,completed,score,attempts').eq('user_id',user.id),
+  db.from('course_lessons').select('week,title').not('published_at','is',null)
+ ])
+ return <Shell title="My skills" programme={enrollment.programme}>{progress.error||assessment.error||attempts.error||lessons.error?<><h1>Your skill tree</h1><Notice error text="Your official evidence could not be loaded. Refresh before using this report."/><Link className="outline" href="/learn">Learning path</Link></>:<LearnerSkillTree tree={skillTree(progress.data||[],attempts.data||[],lessons.data||[],assessment.data)}/>}</Shell>
 }
